@@ -3,6 +3,11 @@
 # so paths are relative to the working directory, not to this script.
 set -euo pipefail
 
+# These commands run branch code and need no credentials, so don't hand it any.
+# This is not a sandbox: it only removes the defaults.
+unset AWS_PROFILE AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN GH_TOKEN GITHUB_TOKEN
+export AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null AWS_EC2_METADATA_DISABLED=true
+
 cd infra
 npm ci --no-audit --no-fund
 npm run build
