@@ -1,0 +1,2 @@
+# Factory job state (the config and checks beside it are tracked)
+.factory/jobs/
