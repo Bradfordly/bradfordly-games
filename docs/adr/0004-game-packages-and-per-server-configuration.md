@@ -1,7 +1,8 @@
 # 0004. Game packages and per-server configuration
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-10-13
+- Amended by: [0005](0005-wake-on-connect.md#game-clients-must-join-by-hostname) (step 4 of "How to add a game package" also confirms that the game client joins by `hostname:port`)
 
 ## Context
 
@@ -557,7 +558,7 @@ This replaces ADR-0002's onboarding checklist.
 1. **Id:** pick the package `id`. It's permanent, because it's also the server id, tag value and DNS label, and it must not be on the reserved list.
 2. **Image:** choose a self-installing amd64 image with an acceptable licence that installs or updates the game itself, and either maps env vars to its config or uses JSON config. Pin it by digest, and verify that digest against the publisher's build (its workflow run, or `gh attestation verify` where attestations exist); a `source` label alone can be forged. Check that Trivy is clean.
 3. **Image facts:** record `dataMountPath`, `dataOwner` (run `id` in the image) and `STOPSIGNAL`.
-4. **Network and privileges:** declare ports and their exposure, and any egress beyond 443. Use bridge networking, and capabilities only from ADR-0002's allowlist.
+4. **Network and privileges:** declare ports and their exposure, and any egress beyond 443. Use bridge networking, and capabilities only from ADR-0002's allowlist. Confirm that the game client joins by `hostname:port`.
 5. **Updates:** pin the version through env (`updates: none`), or declare `on-start` with a reason and make sure no in-game updater can end a session.
 6. **Settings:**
    - env targets where the image maps env, and JSON file targets otherwise;

@@ -1,11 +1,11 @@
 # 0005. Wake on connect
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-10-16
 
 ## Context
 
-Issue #18. ADR-0002 (server plane), ADR-0003 (control-plane core) and ADR-0004 (packages) are Proposed. The parts this ADR builds on:
+Issue #18. ADR-0002 (server plane), ADR-0003 (control-plane core) and ADR-0004 (packages) are Accepted. The parts this ADR builds on:
 
 - **ADR-0002** creates the public zone `games.bradfordly.com` in CDK. Only the control plane writes the per-game A records `<id>.games.bradfordly.com` (TTL 60), and "the A record exists only while the instance runs".
 - **ADR-0003** runs:
@@ -414,7 +414,7 @@ Only a lookup can wake a server. The public IP also changes at every start (ADR-
 
 - **Onboarding:** package onboarding confirms that the game client joins by `hostname:port`.
 - **IP-only joins:** Steam titles joined from the server browser or by IP never trigger a wake, and their saved address breaks at each start.
-- **ADR-0004:** its "How to add a game package" isn't edited here (Follow-ups).
+- **ADR-0004:** step 4 of its "How to add a game package" has this check.
 
 ### Measuring noise
 
@@ -670,7 +670,7 @@ Revisit if:
      4. Until both are done, the preflight blocks deploys.
    - **Monthly:** compare the `wake` counters with the revisit trigger.
    - **Investigate a false wake:** run a Logs Insights query on the query log group within its 3 days. Copy nothing out of AWS.
-5. **Docs:** add the hostname check to step 4 of ADR-0004's "How to add a game package", with an "Amended by" entry in ADR-0004. That is not done in this ADR's PR.
+5. **Docs:** done. Step 4 of ADR-0004's "How to add a game package" has the hostname check, and ADR-0004's header has the "Amended by" entry.
 
 ## Sources
 

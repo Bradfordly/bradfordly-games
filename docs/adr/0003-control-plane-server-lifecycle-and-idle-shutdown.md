@@ -1,12 +1,12 @@
 # 0003. Control plane: server lifecycle API and idle shutdown
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-10-12
 - Amended by: [0004](0004-game-packages-and-per-server-configuration.md#amends-adr-0003) (D1–D7: server lookup from SSM server records and package projections; admin routes with JSON bodies; agent inputs, anchored RE2 patterns and per-server idle overrides replace the interim readyPattern; `prepare`/`write-file` commands and four new admin-mode reasons; SSM grants for `api` and `events`, with the enumerated tag and record grants kept; one server per game, keyed by the package id); [0005](0005-wake-on-connect.md#amends-adr-0003) (F1–F11: reconcile rule 10 pulls lookups from the query log and replaces the `.wake` producer, its cause row, rule pattern and bus-policy entry; lookup limits in Start (cooldown, 3 per day, 60 h), checked before the cap; wake counters and per-reason notice timestamps on the item, with `stateSince` set on every entry to `STOPPED`; `Request Rejected` reasons `cooldown`, `daily-limit` and `wake-budget`, consumed by the notifier for lookups; hostnames in code spans; `logs:FilterLogEvents` for `events`, with own-log-group logging grants only; `WAKE_*` configuration; wake counters in `GET /status`; `Wake Unavailable` event for read errors, emitted by `events` only)
 
 ## Context
 
-Issue #16. ADR-0002 (merged, Proposed) defines the server plane:
+Issue #16. ADR-0002 (merged, Accepted) defines the server plane:
 
 - one stopped-at-rest `m6a.large` running one game container at a time, selected by the instance's `game` tag;
 - a launcher that fails closed to admin mode;
@@ -646,6 +646,7 @@ Clearing without detaching just means the next start ends at rule 5 (agent-lost)
 | `.wake` | 0005's role (added by 0005) |
 
 - The owner's principal must be a pattern. Today it is an IAM user, but an IAM Identity Center role has an `aws-reserved/sso.amazonaws.com/` path and a generated suffix, so an exact ARN would lock the CLI out after a move to Identity Center.
+- The account ID in that pattern is never committed, in `infra/cdk.json`, `cdk.context.json` or anywhere else, because this repo is public.
 - One catch-all Deny covers any other `bradfordly-games.*` source (`ForAnyValue:StringLike`) from principals outside the full producer set. So `.discord` needs no row until its producer exists.
 
 **Instance role** (the one new permission, A2):
