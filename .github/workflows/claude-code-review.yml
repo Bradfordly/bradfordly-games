@@ -2,37 +2,67 @@ name: Claude Code Review
 
 on:
   pull_request:
-    # Not on every push (synchronize) to control cost. Comment "@claude review" to re-run.
-    types: [opened, ready_for_review, reopened]
+    # Every push, drafts included: the factory merges right after marking a PR ready, so the
+    # review of the head commit must already be done.
+    types: [opened, reopened, synchronize]
+
+# A new push makes the review of the old commit useless, so stop paying for it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   claude-review:
-    if: github.event.pull_request.draft == false
+    # Runs started by Dependabot get no secrets. The job shows as skipped, which GitHub counts
+    # as passing, so read those PRs yourself.
+    if: github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
-      pull-requests: read
       issues: read
-      id-token: write
+      pull-requests: write # Post inline comments
+    env:
+      # Subagents start in the background by default, and the action stops at Claude's first
+      # result. Without this the job passes in seconds with no review.
+      CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
+          persist-credentials: false
 
       - name: Run Claude Code Review
         id: claude-review
         uses: anthropics/claude-code-action@f27be6b65a4652f08a2ba3cff79114829b588967 # v1.0.252
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # The job's own token, limited by `permissions` above. The default Claude app token can
+          # write code, and the action skips the review when this file differs from main.
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          allowed_bots: "claude[bot]" # Commits pushed by an @claude run
           # Uses the repo's own subagents (.claude/agents/) so local and CI reviews share one rubric.
           prompt: |
             Review PR ${{ github.repository }}#${{ github.event.pull_request.number }}.
             1. Get the diff with `gh pr diff ${{ github.event.pull_request.number }}`.
-            2. In parallel, delegate to the `code-reviewer` and `security-reviewer` subagents, passing each the PR number.
+            2. In parallel, delegate to the `code-reviewer` and `security-reviewer` subagents, passing each the PR number
+               and that exact command. Wait for both reports before you continue.
             3. Post each blocker/should-fix/critical/high/medium finding as an inline comment on the relevant line.
                Skip nits and low-severity findings unless there are no other findings.
             4. If there are no findings, post nothing.
+            5. Return the structured output. Set a reviewer's field to true only if you received its full report.
+          # Exact commands, so a prompt injected through the PR can't read its comments or call another host.
           claude_args: >-
-            --allowedTools "Agent,Read,Grep,Glob,Bash(gh pr diff:*),Bash(gh pr view:*),mcp__github_inline_comment__create_inline_comment"
+            --allowedTools "Agent,Read,Grep,Glob,Bash(gh pr diff ${{ github.event.pull_request.number }}),Bash(gh pr view ${{ github.event.pull_request.number }}),mcp__github_inline_comment__create_inline_comment"
+            --disallowedTools "Read(./.git/**),Read(//proc/**)"
+            --json-schema '{"type":"object","properties":{"code_review_done":{"type":"boolean"},"security_review_done":{"type":"boolean"}},"required":["code_review_done","security_review_done"],"additionalProperties":false}'
+
+      - name: Fail unless both reviews finished
+        env:
+          RESULT: ${{ steps.claude-review.outputs.structured_output }}
+        run: |
+          echo "Result: ${RESULT:-none}"
+          jq -e '.code_review_done and .security_review_done' <<< "${RESULT:-null}" > /dev/null ||
+            { echo "::error::The review did not finish, so this check proves nothing. Re-run it."; exit 1; }
