@@ -1,0 +1,6 @@
+base=main
+auto_merge=off
+ci=required
+merge_method=merge
+concurrency=1
+max_rounds=3
