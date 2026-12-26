@@ -2,12 +2,17 @@ name: Claude Code Review
 
 on:
   pull_request:
-    # Not on every push (synchronize) to control cost. Comment "@claude review" to re-run.
-    types: [opened, ready_for_review, reopened]
+    # Every push, drafts included: main requires this check on the head commit, and the
+    # factory merges right after marking a PR ready, so the review must already be done.
+    types: [opened, reopened, synchronize]
+
+# A new push makes the review of the old commit useless, so stop paying for it.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   claude-review:
-    if: github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     permissions:
       contents: read
