@@ -34,6 +34,8 @@ The target account and region come from the environment, not from code:
 
 If neither is set, the stack synthesizes as environment-agnostic.
 
+Never commit the account ID, because this repo is public. `npm test` fails when a tracked file has one in an ARN, a CDK context key or an `aws://` environment. Write `<account>` in docs and examples.
+
 ## Security exceptions
 
 [osv-scanner.toml](osv-scanner.toml) and [.trivyignore.yaml](.trivyignore.yaml) list reviewed vulnerability exceptions. Each entry needs a reason and an expiry date.
