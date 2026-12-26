@@ -89,6 +89,10 @@ test('an acknowledgement does not cover another finding of the same rule', () =>
   expect(message).not.toContain('AwsSolutions-IAM5[Resource::*]');
 });
 
+// The AwsSolutions rules that report each finding separately, as `<rule>[<finding>]`.
+// The bare rule ID would clear every finding on the resource.
+const MULTI_FINDING_RULE = /AwsSolutions-(IAM4|IAM5|RDS16|DOC5|OS9)$/;
+
 // cdk-nag accepts any acknowledgement, so this enforces the rules under
 // "Security exceptions" in README.md. Call it after synth, because Aspects can
 // add acknowledgements during synth.
@@ -105,7 +109,7 @@ function acknowledgementProblems(root: IConstruct): string[] {
         if (!isSpecificResource(construct)) problems.push('must be on a specific resource');
         if ((reason ?? '').trim().length < 10) problems.push('needs a reason of at least 10 characters');
         if (id.startsWith('AwsSolutions::')) problems.push('must drop the `AwsSolutions::` prefix');
-        if (/AwsSolutions-IAM[45]$/.test(id)) problems.push('must name the finding in brackets');
+        if (MULTI_FINDING_RULE.test(id)) problems.push('must name the finding in brackets');
         return problems.map((problem) => `${construct.node.path || '(app)'}: ${id} ${problem}`);
       }),
   );
@@ -187,6 +191,9 @@ test.each([
   ['AwsSolutions::AwsSolutions-S1', 'must drop the `AwsSolutions::` prefix'],
   ['AwsSolutions-IAM5', 'must name the finding in brackets'],
   ['AwsSolutions-IAM4', 'must name the finding in brackets'],
+  ['AwsSolutions-RDS16', 'must name the finding in brackets'],
+  ['AwsSolutions-DOC5', 'must name the finding in brackets'],
+  ['AwsSolutions-OS9', 'must name the finding in brackets'],
 ])('rejects the ID %s', (id, problem) => {
   const problems = problemsAfter((stack) => acknowledge(new Bucket(stack, 'Bucket'), id));
 

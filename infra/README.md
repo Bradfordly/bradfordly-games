@@ -51,7 +51,7 @@ cdk.Validations.of(bucket).acknowledge({
 
 - **Acknowledge on the specific resource**, never on a stack, the app or a wrapper construct. An acknowledgement also covers everything beneath it.
 - **Give a reason** of at least 10 characters.
-- **IAM4 and IAM5 need the finding in brackets**, such as `AwsSolutions-IAM5[Resource::*]`. Without it, every such finding on the resource is cleared.
+- **IAM4, IAM5, RDS16, DOC5 and OS9 need the finding in brackets**, such as `AwsSolutions-IAM5[Resource::*]`. Without it, every such finding on the resource is cleared.
 - **Drop the `AwsSolutions::` prefix** that the CLI suggests. It stops cdk-nag warnings anywhere in the app from failing synth.
 
 `npm test` enforces these rules.
