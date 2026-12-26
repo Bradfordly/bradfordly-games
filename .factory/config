@@ -4,3 +4,4 @@ ci=required
 merge_method=merge
 concurrency=1
 max_rounds=3
+protected=.factory/* .claude/* .github/* CLAUDE.md infra/.trivyignore.yaml infra/osv-scanner.toml
