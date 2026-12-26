@@ -1,5 +1,5 @@
 base=main
-auto_merge=off
+auto_merge=medium
 ci=required
 merge_method=merge
 concurrency=1
