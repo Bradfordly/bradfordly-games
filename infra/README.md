@@ -38,6 +38,26 @@ Never commit the account ID, because this repo is public. `npm test` fails when 
 
 ## Security exceptions
 
+### cdk-nag
+
+[cdk-nag](https://github.com/cdklabs/cdk-nag) checks every resource against its `AwsSolutions` rules. Errors, warnings and rules that can't evaluate a value all fail `npx cdk synth`. Fix the resource, or acknowledge the finding with a reason:
+
+```ts
+cdk.Validations.of(bucket).acknowledge({
+  id: 'AwsSolutions-S1',
+  reason: 'Holds only access logs, so logging it would loop',
+});
+```
+
+- **Acknowledge on the specific resource**: the narrowest construct that has the finding, because an acknowledgement also covers everything beneath it.
+- **Give a reason** of at least 10 characters.
+- **IAM4, IAM5, RDS16, DOC5 and OS9 need the finding in brackets**, such as `AwsSolutions-IAM5[Resource::*]`. Without it, every such finding on the resource is cleared.
+- **Drop the `AwsSolutions::` prefix** that the CLI suggests. It stops cdk-nag warnings anywhere in the app from failing synth.
+
+`npm test` enforces these rules, except that it can't tell whether you chose the narrowest construct. It rejects an acknowledgement on the app, a stack or a wrapper with no resource of its own. It accepts one on a construct such as `Vpc`, where it covers every resource inside, so reviewers check that.
+
+### Vulnerability scanners
+
 [osv-scanner.toml](osv-scanner.toml) and [.trivyignore.yaml](.trivyignore.yaml) list reviewed vulnerability exceptions. Each entry needs a reason and an expiry date.
 
 `overrides` in [package.json](package.json) forces patched versions of transitive dev dependencies whose parents still pin a vulnerable range. Remove an override once its parents allow the patched version. glob 14 inlines its own minimatch, so the `minimatch` override only reaches packages that require minimatch directly, such as `test-exclude`.
