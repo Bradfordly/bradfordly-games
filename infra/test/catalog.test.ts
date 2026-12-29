@@ -155,6 +155,12 @@ test.each<[string, Edit]>([
   );
 });
 
+test('a missing target reports only the missing target', () => {
+  expect(() => loadHytaleWith((m) => delete m.settings[0].target)).toThrow(
+    new Error('Invalid game catalog:\nhytale.json: /settings/0/target is required'),
+  );
+});
+
 test('a secret setting with an env target loads', () => {
   const secret = {
     key: 'rconPassword',

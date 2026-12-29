@@ -172,7 +172,7 @@
           "else": { "properties": { "schema": { "type": "object", "required": ["default"] } } }
         },
         {
-          "if": { "properties": { "target": { "type": "object", "required": ["true"] } } },
+          "if": { "required": ["target"], "properties": { "target": { "type": "object", "required": ["true"] } } },
           "then": { "properties": { "schema": { "type": "object", "properties": { "type": { "const": "boolean" } } } } }
         }
       ]
