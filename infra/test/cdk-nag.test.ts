@@ -4,6 +4,10 @@ import { CfnSecurityGroup } from 'aws-cdk-lib/aws-ec2';
 import { PolicyStatement, Role, ServicePrincipal } from 'aws-cdk-lib/aws-iam';
 import { Bucket, CfnBucket } from 'aws-cdk-lib/aws-s3';
 import { Construct, IConstruct } from 'constructs';
+import { context } from '../cdk.json';
+
+// `GamesStack` requires this key. The CDK CLI passes context to the app this way.
+process.env.CDK_CONTEXT_JSON = JSON.stringify({ reservedPackageIds: context.reservedPackageIds });
 
 // `bin/app.ts` builds its app on import, so each test loads it afresh.
 function loadApp(): cdk.App {
