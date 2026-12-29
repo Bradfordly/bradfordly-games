@@ -37,7 +37,7 @@
         "dataMountPath": {
           "type": "string",
           "pattern": "^(/[^/:]+)+$",
-          "not": { "$ref": "#/$defs/dotPath" }
+          "$ref": "#/$defs/noDotSegments"
         },
         "dataOwner": {
           "type": "object",
@@ -110,7 +110,7 @@
             "type": "string",
             "maxLength": 200,
             "pattern": "^[^/]+(/[^/]+)*$",
-            "not": { "$ref": "#/$defs/dotPath" }
+            "$ref": "#/$defs/noDotSegments"
           },
           "format": { "const": "json" }
         }
@@ -130,7 +130,10 @@
         "protocol": { "$ref": "#/$defs/protocol" }
       }
     },
-    "dotPath": { "description": "Has `..` or a `.` segment", "type": "string", "pattern": "\\.\\.|(^|/)\\.(/|$)" },
+    "noDotSegments": {
+      "type": "string",
+      "not": { "description": "Has `..` or a `.` segment", "type": "string", "pattern": "\\.\\.|(^|/)\\.(/|$)" }
+    },
     "envName": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$" },
     "logPattern": { "description": "RE2", "type": "string", "minLength": 1, "maxLength": 300 },
     "setting": {

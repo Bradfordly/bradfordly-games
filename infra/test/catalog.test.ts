@@ -146,6 +146,15 @@ test.each<[string, Edit, string]>([
   expect(() => loadHytaleWith(edit)).toThrow(`hytale.json: ${field} `);
 });
 
+test.each<[string, Edit]>([
+  ['/files/0/path', (m) => (m.files[0].path = 'Server/../x')],
+  ['/runtime/dataMountPath', (m) => (m.runtime.dataMountPath = '/home/../x')],
+])('the error for a dot segment in %s says what is wrong', (field, edit) => {
+  expect(() => loadHytaleWith(edit)).toThrow(
+    `hytale.json: ${field} must not match {"description":"Has \`..\` or a \`.\` segment"`,
+  );
+});
+
 test('a secret setting with an env target loads', () => {
   const secret = {
     key: 'rconPassword',
