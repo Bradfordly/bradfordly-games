@@ -1,0 +1,66 @@
+{
+  "id": "hytale",
+  "name": "Hytale",
+  "description": "Hytale dedicated server, release patchline. Updates to the current release at every start.",
+  "attribution": [
+    "Image and launch settings: pelican-eggs/yolks games/hytale and the pelican-eggs Hytale egg (MIT)",
+    "Log patterns and settings map: CubeCoders/AMPTemplates hytale (MIT)"
+  ],
+  "acknowledgements": [
+    { "id": "hytale-server-policies", "text": "I have read the Hytale server operator policies.", "url": "https://hytale.com/server-policies" }
+  ],
+  "diskEstimateGiB": 6,
+  "runtime": {
+    "image": "ghcr.io/pelican-eggs/games:hytale@sha256:8784947fb2b84646d498a0fe3021f6a13d8d9fdf72b8e0f14e38f4bcd53bf80e",
+    "dataMountPath": "/home/container",
+    "dataOwner": { "uid": 1001, "gid": 1001 },
+    "ports": [{ "port": 5520, "protocol": "udp", "exposure": "public" }],
+    "stopTimeoutSeconds": 90,
+    "updates": "on-start",
+    "env": {
+      "STARTUP": "java -Xms128M -XX:MaxRAMPercentage=75 -jar HytaleServer.jar --bind 0.0.0.0:5520 --assets ../Assets.zip",
+      "AUTO_UPDATE": "1",
+      "PATCHLINE": "release",
+      "HYTALE_API_AUTH": "1",
+      "HYTALE_DISABLE_UPDATES": "1",
+      "ENABLE_WORLD_BACKUP": "0",
+      "ENABLE_SERVER_BACKUP": "0",
+      "USE_AOT_CACHE": "1"
+    }
+  },
+  "signals": {
+    "readyPattern": "^\\[[0-9/]+ [0-9:]+\\s+INFO\\]\\s+\\[HytaleServer\\]\\s+Hytale Server Booted!",
+    "authRequiredPattern": "^(\\s*Please visit: https://oauth\\.accounts\\.hytale\\.com/|\\[[^\\]]+\\]\\s+\\[HytaleServer\\]\\s+No server tokens configured)",
+    "readyTimeoutSeconds": 2700
+  },
+  "files": [{ "id": "server", "path": "Server/config.json", "format": "json" }],
+  "settings": [
+    { "key": "serverName", "label": "Server name", "group": "General",
+      "target": { "file": "server", "pointer": "/ServerName" },
+      "schema": { "type": "string", "minLength": 1, "maxLength": 64, "default": "Bradfordly Hytale" } },
+    { "key": "motd", "label": "Message of the day", "group": "General",
+      "target": { "file": "server", "pointer": "/MOTD" },
+      "schema": { "type": "string", "maxLength": 200, "default": "" } },
+    { "key": "maxPlayers", "label": "Player limit", "unit": "players", "group": "General",
+      "target": { "file": "server", "pointer": "/MaxPlayers" },
+      "schema": { "type": "integer", "minimum": 1, "maximum": 10, "default": 10 } },
+    { "key": "password", "label": "Join password", "group": "Access", "widget": "password",
+      "description": "Share it with players. Empty means no password.",
+      "target": { "file": "server", "pointer": "/Password" },
+      "schema": { "type": "string", "maxLength": 64, "default": "" } },
+    { "key": "allowOp", "label": "Allow /op self", "group": "Access",
+      "target": { "env": "ALLOW_OP", "true": "1", "false": "0" },
+      "schema": { "type": "boolean", "default": false } },
+    { "key": "gameMode", "label": "Default game mode", "group": "Gameplay",
+      "target": { "file": "server", "pointer": "/Defaults/GameMode" },
+      "schema": { "type": "string",
+                  "oneOf": [{ "const": "Adventure", "title": "Adventure" }, { "const": "Creative", "title": "Creative" }],
+                  "default": "Adventure" } },
+    { "key": "viewRadius", "label": "Maximum view radius", "unit": "chunks", "group": "Performance",
+      "target": { "file": "server", "pointer": "/MaxViewRadius" },
+      "schema": { "type": "integer", "minimum": 4, "maximum": 12, "default": 12 } },
+    { "key": "ignoreBrokenMods", "label": "Start even if a mod fails to load", "group": "Mods",
+      "target": { "env": "IGNORE_BROKEN_MODS", "true": "1", "false": "0" },
+      "schema": { "type": "boolean", "default": false } }
+  ]
+}

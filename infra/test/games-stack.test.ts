@@ -15,3 +15,21 @@ test('stack synthesizes with no resources', () => {
 
   expect(nonMetadata).toHaveLength(0);
 });
+
+test('synth rejects a package whose id is reserved', () => {
+  const app = new cdk.App({ context: { ...context, reservedPackageIds: ['hytale'] } });
+
+  expect(() => new GamesStack(app, 'TestStack')).toThrow('hytale.json: /id "hytale" is reserved');
+});
+
+test.each([
+  ['missing', undefined],
+  ['a string', 'admin'],
+  ['an array with a number', ['admin', 1]],
+])('synth rejects a reserved id list that is %s', (_name, reservedPackageIds) => {
+  const app = new cdk.App({ context: { ...context, reservedPackageIds } });
+
+  expect(() => new GamesStack(app, 'TestStack')).toThrow(
+    'CDK context `reservedPackageIds` must be an array of strings',
+  );
+});
