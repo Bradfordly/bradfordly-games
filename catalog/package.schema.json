@@ -1,1 +1,227 @@
-{ "$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object" }
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Game package manifest",
+  "description": "ADR-0004, \"Package manifest\" and \"Settings vocabulary\". Regexes must be valid in both JavaScript and RE2, so use `not` instead of lookahead.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "description", "attribution", "diskEstimateGiB", "runtime", "signals", "files", "settings"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,31}$" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "description": { "type": "string", "maxLength": 500 },
+    "attribution": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "acknowledgements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "text", "url"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+          "text": { "type": "string", "minLength": 1 },
+          "url": { "type": "string", "pattern": "^https://[!-~]+$" }
+        }
+      }
+    },
+    "diskEstimateGiB": { "type": "integer", "minimum": 1, "maximum": 50 },
+    "runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["image", "dataMountPath", "dataOwner", "ports", "env", "updates"],
+      "properties": {
+        "image": {
+          "description": "repo:tag@sha256:<digest>",
+          "type": "string",
+          "pattern": "^[a-z0-9]+([._-]+[a-z0-9]+)*(:[0-9]+)?(/[a-z0-9]+([._-]+[a-z0-9]+)*)*:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}@sha256:[0-9a-f]{64}$"
+        },
+        "dataMountPath": {
+          "type": "string",
+          "pattern": "^(/[^/:]+)+$",
+          "not": { "$ref": "#/$defs/dotPath" }
+        },
+        "dataOwner": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["uid", "gid"],
+          "properties": {
+            "uid": { "type": "integer", "minimum": 1, "maximum": 65534 },
+            "gid": { "type": "integer", "minimum": 1, "maximum": 65534 }
+          }
+        },
+        "ports": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["port", "protocol", "exposure"],
+            "properties": {
+              "port": { "$ref": "#/$defs/port" },
+              "protocol": { "$ref": "#/$defs/protocol" },
+              "exposure": { "enum": ["public", "admin"] }
+            }
+          },
+          "contains": { "type": "object", "required": ["exposure"], "properties": { "exposure": { "const": "public" } } }
+        },
+        "query": { "$ref": "#/$defs/portAndProtocol" },
+        "egressPorts": { "type": "array", "items": { "$ref": "#/$defs/portAndProtocol" } },
+        "capAdd": {
+          "description": "The capability allowlist (ADR-0002) is empty. To add the first entry, replace maxItems with an items enum.",
+          "type": "array",
+          "maxItems": 0
+        },
+        "env": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/envName" },
+          "additionalProperties": { "type": "string", "not": { "type": "string", "pattern": "\\$\\{|\\{\\{" } }
+        },
+        "stopTimeoutSeconds": { "type": "integer", "minimum": 1, "maximum": 120 },
+        "updates": { "enum": ["none", "on-start"] }
+      }
+    },
+    "signals": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["readyPattern"],
+      "properties": {
+        "readyPattern": { "$ref": "#/$defs/logPattern" },
+        "authRequiredPattern": { "$ref": "#/$defs/logPattern" },
+        "readyTimeoutSeconds": { "type": "integer", "minimum": 300, "maximum": 3600 },
+        "idleDefaults": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "emptyMinutes": { "type": "integer", "minimum": 5, "maximum": 60 },
+            "noJoinMinutes": { "type": "integer", "minimum": 10, "maximum": 60 },
+            "peerMinPackets": { "type": "integer", "minimum": 10, "maximum": 1000 }
+          }
+        }
+      }
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "path", "format"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "path": {
+            "description": "Relative to the data mount",
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^[^/]+(/[^/]+)*$",
+            "not": { "$ref": "#/$defs/dotPath" }
+          },
+          "format": { "const": "json" }
+        }
+      }
+    },
+    "settings": { "type": "array", "items": { "$ref": "#/$defs/setting" } }
+  },
+  "$defs": {
+    "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+    "protocol": { "enum": ["udp", "tcp"] },
+    "portAndProtocol": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["port", "protocol"],
+      "properties": {
+        "port": { "$ref": "#/$defs/port" },
+        "protocol": { "$ref": "#/$defs/protocol" }
+      }
+    },
+    "dotPath": { "description": "Has `..` or a `.` segment", "type": "string", "pattern": "\\.\\.|(^|/)\\.(/|$)" },
+    "envName": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$" },
+    "logPattern": { "description": "RE2", "type": "string", "minLength": 1, "maxLength": 300 },
+    "setting": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "label", "group", "target", "schema"],
+      "properties": {
+        "key": {
+          "type": "string",
+          "pattern": "^[a-z][a-zA-Z0-9]{0,31}$",
+          "not": { "enum": ["idleEmptyMinutes", "idleNoJoinMinutes", "peerMinPackets"] }
+        },
+        "label": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "description": { "type": "string", "maxLength": 300 },
+        "group": { "type": "string", "minLength": 1 },
+        "widget": { "enum": ["password", "textarea"] },
+        "unit": { "type": "string", "maxLength": 16 },
+        "secret": { "const": true },
+        "required": { "const": true },
+        "target": { "$ref": "#/$defs/target" },
+        "schema": { "$ref": "#/$defs/fragment" }
+      },
+      "dependentRequired": { "required": ["secret"] },
+      "dependentSchemas": {
+        "widget": { "properties": { "schema": { "type": "object", "properties": { "type": { "const": "string" } } } } }
+      },
+      "allOf": [
+        {
+          "if": { "required": ["secret"] },
+          "then": {
+            "properties": {
+              "target": { "type": "object", "properties": { "file": false } },
+              "schema": { "type": "object", "properties": { "default": false } }
+            }
+          },
+          "else": { "properties": { "schema": { "type": "object", "required": ["default"] } } }
+        },
+        {
+          "if": { "properties": { "target": { "type": "object", "required": ["true"] } } },
+          "then": { "properties": { "schema": { "type": "object", "properties": { "type": { "const": "boolean" } } } } }
+        }
+      ]
+    },
+    "target": {
+      "description": "Either {env, true?, false?} or {file, pointer}",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "env": {
+          "allOf": [{ "$ref": "#/$defs/envName" }],
+          "not": {
+            "type": "string",
+            "pattern": "^(STARTUP|STARTUP_JSON|LD_.*|JAVA_TOOL_OPTIONS|JDK_JAVA_OPTIONS|_JAVA_OPTIONS|PATH|HOME)$"
+          }
+        },
+        "true": { "type": "string" },
+        "false": { "type": "string" },
+        "file": { "description": "The id of an entry in files", "type": "string" },
+        "pointer": { "description": "RFC 6901, not empty", "type": "string", "pattern": "^(/([^~/]|~[01])*)+$" }
+      },
+      "dependentRequired": { "true": ["false"], "false": ["true"] },
+      "if": { "required": ["env"] },
+      "then": { "properties": { "file": false, "pointer": false } },
+      "else": { "required": ["file", "pointer"], "properties": { "true": false, "false": false } }
+    },
+    "fragment": {
+      "description": "The JSON Schema 2020-12 subset that settings use",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["string", "integer", "number", "boolean"] },
+        "oneOf": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["const", "title"],
+            "properties": { "const": true, "title": { "type": "string", "minLength": 1 } }
+          }
+        },
+        "minimum": { "type": "number" },
+        "maximum": { "type": "number" },
+        "minLength": { "type": "integer", "minimum": 0 },
+        "maxLength": { "type": "integer", "minimum": 0, "maximum": 256 },
+        "pattern": { "description": "RE2 syntax", "type": "string" },
+        "default": true
+      },
+      "if": { "properties": { "type": { "const": "string" } }, "not": { "required": ["oneOf"] } },
+      "then": { "required": ["maxLength"] }
+    }
+  }
+}
