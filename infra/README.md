@@ -2,7 +2,7 @@
 
 AWS CDK app (TypeScript) for bradfordly-games. See [ADR-0001](../docs/adr/0001-cdk-language-and-backend-runtime.md) for why it uses TypeScript.
 
-The stack is intentionally empty until [ADR-0002](https://github.com/Bradfordly/bradfordly-games/issues/3) decides the hosting model.
+The stack has no resources yet, but synth already validates the [game packages](#game-packages).
 
 ## Prerequisites
 
@@ -38,7 +38,7 @@ Never commit the account ID, because this repo is public. `npm test` fails when 
 
 ## Game packages
 
-Each game is a manifest, `catalog/<id>.json`, in the repo's [catalog](../catalog). Synth checks every manifest against [package.schema.json](../catalog/package.schema.json) and the other synth rules in [ADR-0004](../docs/adr/0004-game-packages-and-per-server-configuration.md#validation). Any bad manifest fails `npx cdk synth`, with an error that lists each file and problem.
+Each game is a manifest, `catalog/<id>.json`, in the repo's [catalog](../catalog). Synth checks every manifest against [package.schema.json](../catalog/package.schema.json) and the other synth rules in [ADR-0004](../docs/adr/0004-game-packages-and-per-server-configuration.md#validation), except the parameter ARN check, which arrives with the parameters in [#43](https://github.com/Bradfordly/bradfordly-games/issues/43). Any bad manifest fails `npx cdk synth`, with an error that lists each file and problem.
 
 To add a game, follow ["How to add a game package"](../docs/adr/0004-game-packages-and-per-server-configuration.md#how-to-add-a-game-package).
 
