@@ -192,6 +192,11 @@ test.each<[string, Edit, string]>([
     'setting key serverName is used more than once',
   ],
   [
+    'two acknowledgements with one id',
+    (m) => m.acknowledgements.push({ ...m.acknowledgements[0], text: 'I accept another licence.' }),
+    'acknowledgement id hytale-server-policies is used more than once',
+  ],
+  [
     'two settings with one env target',
     (m) => (setting(m, 'ignoreBrokenMods').target.env = 'ALLOW_OP'),
     'env name ALLOW_OP is used more than once',

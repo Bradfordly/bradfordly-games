@@ -69,8 +69,9 @@ function schemaProblems(errors: ErrorObject[]): string[] {
 }
 
 /** The rules that compare fields with each other, which the meta-schema can't express. */
-function crossFieldProblems({ runtime, files, settings }: PackageManifest): string[] {
+function crossFieldProblems({ acknowledgements = [], runtime, files, settings }: PackageManifest): string[] {
   const problems = [
+    ...repeated(acknowledgements.map(({ id }) => id)).map((id) => `acknowledgement id ${id} is used more than once`),
     ...repeated(settings.map(({ key }) => key)).map((key) => `setting key ${key} is used more than once`),
     ...repeated(files.map(({ id }) => id)).map((id) => `file id ${id} is used more than once`),
     ...repeated(files.map(({ path }) => path)).map((path) => `file path ${path} is used more than once`),
