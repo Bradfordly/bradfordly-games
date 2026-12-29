@@ -46,7 +46,7 @@ jobs:
         if: hashFiles('backend/**') != ''
         with:
           go-version-file: backend/go.mod
-          cache-dependency-path: backend/go.sum
+          cache-dependency-path: backend/go.mod
 
       # Keep these commands the same as in .factory/checks.sh, which says why they need the flags.
       - name: Vet, test and build
