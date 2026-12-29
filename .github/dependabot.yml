@@ -10,3 +10,12 @@ updates:
         patterns: ["*"]
     # Only issues are labeled (see CLAUDE.md); [] also disables Dependabot's default labels.
     labels: []
+
+  - package-ecosystem: gomod
+    directory: /backend
+    schedule:
+      interval: weekly
+    groups:
+      go:
+        patterns: ["*"]
+    labels: []

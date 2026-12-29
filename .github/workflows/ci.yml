@@ -31,3 +31,28 @@ jobs:
       - run: npm run build
       - run: npm test -- --ci
       - run: npx cdk synth --quiet
+
+  backend:
+    # The steps skip, and the job passes, only while backend/ doesn't exist (#39). Once it has any
+    # file, a missing go.mod fails the job.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: hashFiles('backend/**') != ''
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      # Keep these commands the same as in .factory/checks.sh, which says why they need the flags.
+      - name: Vet, test and build
+        if: hashFiles('backend/**') != ''
+        working-directory: backend
+        run: |
+          go vet ./...
+          go test -count=1 ./...
+          go build -o /dev/null ./...
