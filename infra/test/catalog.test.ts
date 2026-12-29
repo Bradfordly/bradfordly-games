@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { context } from '../cdk.json';
-import { loadCatalog } from '../lib/catalog';
+import { buildProjection, loadCatalog } from '../lib/catalog';
 import hytaleManifest from '../../catalog/hytale.json';
 import metaSchema from '../../catalog/package.schema.json';
 
@@ -161,8 +161,16 @@ test('a secret setting with an env target loads', () => {
 });
 
 test.each<[string, Edit, string]>([
-  ['a default above the maximum', (m) => (setting(m, 'maxPlayers').schema.default = 11), 'setting maxPlayers: default must be <= 10'],
-  ['a default outside oneOf', (m) => (setting(m, 'gameMode').schema.default = 'Survival'), 'setting gameMode: default must'],
+  [
+    'a default above the maximum',
+    (m) => (setting(m, 'maxPlayers').schema.default = 11),
+    'setting maxPlayers: default must be <= 10',
+  ],
+  [
+    'a default outside oneOf',
+    (m) => (setting(m, 'gameMode').schema.default = 'Survival'),
+    'setting gameMode: default must',
+  ],
   [
     'duplicate oneOf consts',
     (m) => (setting(m, 'gameMode').schema.oneOf[1].const = 'Adventure'),
@@ -178,7 +186,11 @@ test.each<[string, Edit, string]>([
     (m) => (setting(m, 'motd').schema.pattern = '('),
     'setting motd: schema does not compile',
   ],
-  ['two settings with one key', (m) => (m.settings[1].key = 'serverName'), 'setting key serverName is used more than once'],
+  [
+    'two settings with one key',
+    (m) => (m.settings[1].key = 'serverName'),
+    'setting key serverName is used more than once',
+  ],
   [
     'two settings with one env target',
     (m) => (setting(m, 'ignoreBrokenMods').target.env = 'ALLOW_OP'),
@@ -320,5 +332,84 @@ describe('the worst-case server record', () => {
     expect(() => loadWithExtra(150)).toThrow(
       'hytale.json: worst-case server record is 4102 bytes, but at most 4096 are allowed',
     );
+  });
+});
+
+describe('the projection', () => {
+  const project = (edit: Edit) => buildProjection(loadHytaleWith(edit)[0]);
+
+  test('drops only the fields that the UI alone uses', () => {
+    const projection = JSON.parse(project(() => {}));
+
+    expect(Object.keys(projection).sort()).toEqual([
+      'acknowledgements',
+      'diskEstimateGiB',
+      'files',
+      'id',
+      'runtime',
+      'settings',
+      'signals',
+    ]);
+    expect(projection.acknowledgements).toEqual([
+      { id: 'hytale-server-policies', url: 'https://hytale.com/server-policies' },
+    ]);
+    expect(projection.runtime).toEqual(hytaleManifest.runtime);
+    expect(projection.signals).toEqual(hytaleManifest.signals);
+    expect(projection.files).toEqual(hytaleManifest.files);
+    expect(projection.settings).toHaveLength(8);
+    // `password` has a description and a widget, and `maxPlayers` has a unit.
+    expect(setting(projection, 'password')).toEqual({
+      key: 'password',
+      target: { file: 'server', pointer: '/Password' },
+      schema: { type: 'string', maxLength: 64, default: '' },
+    });
+    expect(setting(projection, 'maxPlayers')).toEqual({
+      key: 'maxPlayers',
+      target: { file: 'server', pointer: '/MaxPlayers' },
+      schema: { type: 'integer', minimum: 1, maximum: 10, default: 10 },
+    });
+    expect(setting(projection, 'gameMode').schema.oneOf).toEqual([
+      { const: 'Adventure', title: 'Adventure' },
+      { const: 'Creative', title: 'Creative' },
+    ]);
+  });
+
+  test('keeps the secret and required flags', () => {
+    const projection = JSON.parse(
+      project((m) => {
+        Object.assign(m.settings[0], { secret: true, required: true, target: { env: 'NAME' } });
+        delete m.settings[0].schema.default;
+      }),
+    );
+
+    expect(projection.settings[0]).toMatchObject({ secret: true, required: true });
+  });
+
+  test('of a package without acknowledgements has none', () => {
+    expect(JSON.parse(project((m) => delete m.acknowledgements))).not.toHaveProperty('acknowledgements');
+  });
+
+  test('of Hytale is 2231 bytes', () => {
+    expect(Buffer.byteLength(project(() => {}))).toBe(2231);
+  });
+
+  test('may be 4096 bytes', () => {
+    expect(() => loadHytaleWith((m) => (m.runtime.env.PAD = 'a'.repeat(1856)))).not.toThrow();
+  });
+
+  test('may not be larger', () => {
+    expect(() => loadHytaleWith((m) => (m.runtime.env.PAD = 'a'.repeat(1857)))).toThrow(
+      'hytale.json: projection is 4097 bytes, but at most 4096 are allowed',
+    );
+  });
+
+  test('may not contain {{, which SSM rejects', () => {
+    expect(() => loadHytaleWith((m) => (m.signals.readyPattern = '^a{{'))).toThrow(
+      'hytale.json: projection contains {{',
+    );
+  });
+
+  test('ignores {{ in a dropped field', () => {
+    expect(() => loadHytaleWith((m) => (m.description = '{{'))).not.toThrow();
   });
 });

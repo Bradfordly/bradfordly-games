@@ -12,7 +12,10 @@ const MAX_PARAMETER_BYTES = 4096;
 /** The manifest fields this code reads. `catalog/package.schema.json` is the full definition. */
 export interface PackageManifest {
   id: string;
-  acknowledgements?: { id: string }[];
+  name: string;
+  description: string;
+  attribution: string[];
+  acknowledgements?: { id: string; text: string }[];
   diskEstimateGiB: number;
   runtime: {
     dataOwner: { uid: number };
@@ -26,6 +29,11 @@ export interface PackageManifest {
 
 interface Setting {
   key: string;
+  label: string;
+  description?: string;
+  group: string;
+  widget?: string;
+  unit?: string;
   secret?: true;
   target: { env: string } | { file: string; pointer: string };
   /** A JSON Schema fragment for the setting's value. */
@@ -139,13 +147,28 @@ function limitProblems(manifest: PackageManifest, file: string, reservedIds: str
     problems.push(`/runtime/dataOwner/uid ${SSM_USER_UID} is the host's ssm-user`);
   }
 
-  const recordBytes = Buffer.byteLength(worstCaseRecord(manifest));
-  if (recordBytes > MAX_PARAMETER_BYTES) {
-    problems.push(
-      `worst-case server record is ${recordBytes} bytes, but at most ${MAX_PARAMETER_BYTES} are allowed`,
-    );
+  const projection = buildProjection(manifest);
+  if (projection.includes('{{')) problems.push('projection contains {{, which SSM rejects');
+  for (const [name, value] of [
+    ['projection', projection],
+    ['worst-case server record', worstCaseRecord(manifest)],
+  ]) {
+    const bytes = Buffer.byteLength(value);
+    if (bytes > MAX_PARAMETER_BYTES) {
+      problems.push(`${name} is ${bytes} bytes, but at most ${MAX_PARAMETER_BYTES} are allowed`);
+    }
   }
   return problems;
+}
+
+/** The manifest as compact JSON for SSM, without the fields that only the UI uses (ADR-0004). */
+export function buildProjection(manifest: PackageManifest): string {
+  const { name, description, attribution, acknowledgements, settings, ...rest } = manifest;
+  return JSON.stringify({
+    ...rest,
+    acknowledgements: acknowledgements?.map(({ text, ...kept }) => kept),
+    settings: settings.map(({ label, description, group, widget, unit, ...kept }) => kept),
+  });
 }
 
 /** The longest server record (ADR-0004, "Server records and secrets") that a package's settings allow. */

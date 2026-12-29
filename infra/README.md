@@ -36,6 +36,21 @@ If neither is set, the stack synthesizes as environment-agnostic.
 
 Never commit the account ID, because this repo is public. `npm test` fails when a tracked file has one where AWS or CDK usually writes it, such as an ARN, an `account` value or an `aws://` environment. Write `<account>` in docs and examples.
 
+## Game packages
+
+Each game is a manifest, `catalog/<id>.json`, in the repo's [catalog](../catalog). Synth checks every manifest against [package.schema.json](../catalog/package.schema.json) and the other synth rules in [ADR-0004](../docs/adr/0004-game-packages-and-per-server-configuration.md#validation). Any bad manifest fails `npx cdk synth`, with an error that lists each file and problem.
+
+To add a game, follow ["How to add a game package"](../docs/adr/0004-game-packages-and-per-server-configuration.md#how-to-add-a-game-package).
+
+Some limits come from outside the manifests:
+
+| Limit | Where it's set | Value |
+|---|---|---|
+| Reserved ids, which no package may use | `reservedPackageIds` in the context in [cdk.json](cdk.json). Synth fails without it | `admin`, `api`, `app`, `auth`, `www` |
+| Data volume size. All `diskEstimateGiB` values together may use 80% of it | `DATA_VOLUME_GIB` in [lib/host.ts](lib/host.ts) | 20 GiB |
+| The host's `ssm-user` uid, which no package may use as its `dataOwner` | `SSM_USER_UID` in [lib/host.ts](lib/host.ts) | 50000 |
+| Allowed container capabilities (`capAdd`) | [package.schema.json](../catalog/package.schema.json) | None |
+
 ## Security exceptions
 
 ### cdk-nag
