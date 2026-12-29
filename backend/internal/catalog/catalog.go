@@ -71,7 +71,8 @@ func ParsePackage(data []byte) (*Package, error) {
 		}
 		schema, err := compile(fragment)
 		if err != nil {
-			return nil, fmt.Errorf("setting %s: schema does not compile", s.Key)
+			// This error quotes only the package's own schema, never a stored value.
+			return nil, fmt.Errorf("setting %s: schema does not compile: %w", s.Key, err)
 		}
 		pkg.settings = append(pkg.settings, setting{s.Key, s.Secret, schema, fragment["default"]})
 	}
@@ -80,6 +81,7 @@ func ParsePackage(data []byte) (*Package, error) {
 
 // ParseRecord reads a server record, ignores unknown keys, fills absent values from the package's
 // defaults and validates every value. A bad lifecycle override doesn't fail it: see Lifecycle.
+// It doesn't limit the size of data, so a caller that takes data from a request must.
 func (p *Package) ParseRecord(data []byte) (*Record, error) {
 	doc, ok := decodeObject(data)
 	if !ok {

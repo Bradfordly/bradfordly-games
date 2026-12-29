@@ -99,6 +99,19 @@ func TestParsePackageRejects(t *testing.T) {
 	}
 }
 
+func TestParsePackageSaysWhyASchemaDoesNotCompile(t *testing.T) {
+	_, err := catalog.ParsePackage([]byte(
+		`{"settings":[{"key":"motd","schema":{"type":"string","maxLength":9,"pattern":"(?=a)","default":""}}]}`))
+	if err == nil {
+		t.Fatal("no error")
+	}
+	for _, want := range []string{"motd", "(?=a)", "invalid or unsupported Perl syntax"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("%q doesn't contain %q", err, want)
+		}
+	}
+}
+
 func TestParseRecordRejects(t *testing.T) {
 	tests := map[string]string{
 		"a duplicate top-level key":           `{"v":1,"v":1}`,
@@ -170,7 +183,7 @@ func assertFailures(t *testing.T, err error, want catalog.ValidationError) {
 // The validator panics on a number whose exponent big.Rat refuses to expand.
 func TestParseRecordRejectsHugeExponents(t *testing.T) {
 	pkg := parsePackage(t, `{"settings":[{"key":"rate","schema":{"type":"number","minimum":0,"default":1.5}}]}`)
-	for _, number := range []string{"1e9999999", "1e-9999999"} {
+	for _, number := range []string{"1e9999999", "1e-9999999", "[1e9999999]", `{"a":[1e9999999]}`} {
 		_, err := pkg.ParseRecord([]byte(`{"v":1,"values":{"rate":` + number + `}}`))
 		assertFailures(t, err, catalog.ValidationError{{"rate", "type"}})
 	}
