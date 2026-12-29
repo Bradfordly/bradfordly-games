@@ -250,3 +250,75 @@ test.each<[string, Edit]>([
 ])('the cross-field checks allow %s', (_name, edit) => {
   expect(() => loadHytaleWith(edit)).not.toThrow();
 });
+
+test('a file that is not named after its package id fails', () => {
+  expect(() => loadFiles({ 'copy.json': hytaleManifest })).toThrow('copy.json: /id must match the file name');
+});
+
+test('a reserved package id fails', () => {
+  expect(() => loadFiles({ 'hytale.json': hytaleManifest }, ['www', 'hytale'])).toThrow(
+    'hytale.json: /id "hytale" is reserved',
+  );
+});
+
+test("the host's ssm-user uid fails as a data owner", () => {
+  expect(() => loadHytaleWith((m) => (m.runtime.dataOwner.uid = 50000))).toThrow(
+    "hytale.json: /runtime/dataOwner/uid 50000 is the host's ssm-user",
+  );
+});
+
+test('a file that is not JSON fails with its name', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'catalog-'));
+  tempDirs.push(dir);
+  writeFileSync(join(dir, 'hytale.json'), '{');
+
+  expect(() => loadCatalog(dir, [])).toThrow('hytale.json: is not valid JSON');
+});
+
+test('one error lists the problems in every file', () => {
+  const load = () => loadFiles({ 'a.json': {}, 'hytale.json': hytaleWith((m) => (m.name = '')) });
+
+  expect(load).toThrow('a.json: /id is required');
+  expect(load).toThrow('hytale.json: /name ');
+});
+
+describe('disk estimates', () => {
+  const loadBeside = (diskEstimateGiB: number) =>
+    loadFiles({
+      'hytale.json': hytaleManifest, // 6 GiB
+      'other.json': hytaleWith((m) => Object.assign(m, { id: 'other', diskEstimateGiB })),
+    });
+
+  test('may add up to 80% of the data volume', () => {
+    expect(loadBeside(10)).toHaveLength(2);
+  });
+
+  test('may not add up to more', () => {
+    expect(() => loadBeside(11)).toThrow(
+      'disk estimates add up to 17 GiB, but at most 16 GiB (80% of the data volume) is allowed',
+    );
+  });
+});
+
+describe('the worst-case server record', () => {
+  const loadWithExtra = (maxLength: number) =>
+    loadHytaleWith((m) =>
+      m.settings.push({
+        key: 'extra',
+        label: 'Extra',
+        group: 'General',
+        target: { env: 'EXTRA' },
+        schema: { type: 'string', maxLength, default: '' },
+      }),
+    );
+
+  test('may be 4096 bytes', () => {
+    expect(() => loadWithExtra(149)).not.toThrow();
+  });
+
+  test('may not be larger', () => {
+    expect(() => loadWithExtra(150)).toThrow(
+      'hytale.json: worst-case server record is 4102 bytes, but at most 4096 are allowed',
+    );
+  });
+});

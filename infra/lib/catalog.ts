@@ -2,13 +2,20 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Ajv2020, type ErrorObject, type ValidateFunction } from 'ajv/dist/2020';
 import metaSchema from '../../catalog/package.schema.json';
+import { DATA_VOLUME_GIB, SSM_USER_UID } from './host';
 
 const META_SCHEMA_FILE = 'package.schema.json';
+const MAX_DISK_GIB = DATA_VOLUME_GIB * 0.8;
+/** What a standard SSM parameter holds. */
+const MAX_PARAMETER_BYTES = 4096;
 
 /** The manifest fields this code reads. `catalog/package.schema.json` is the full definition. */
 export interface PackageManifest {
   id: string;
+  acknowledgements?: { id: string }[];
+  diskEstimateGiB: number;
   runtime: {
+    dataOwner: { uid: number };
     ports: { port: number; protocol: string; exposure: string }[];
     query?: { port: number; protocol: string };
     env: Record<string, string>;
@@ -19,9 +26,10 @@ export interface PackageManifest {
 
 interface Setting {
   key: string;
+  secret?: true;
   target: { env: string } | { file: string; pointer: string };
   /** A JSON Schema fragment for the setting's value. */
-  schema: { oneOf?: { const: unknown }[]; default?: unknown };
+  schema: { type: string; oneOf?: { const: unknown }[]; maxLength?: number; default?: unknown };
 }
 
 // `verbose` adds the failing rule to each error, for `describe`.
@@ -121,6 +129,76 @@ function repeated(values: string[]): string[] {
   return [...new Set(values.filter((value, i) => values.indexOf(value) !== i))];
 }
 
+/** The rules that depend on the host, the reserved names or SSM's size limit. */
+function limitProblems(manifest: PackageManifest, file: string, reservedIds: string[]): string[] {
+  const { id, runtime } = manifest;
+  const problems: string[] = [];
+  if (file !== `${id}.json`) problems.push('/id must match the file name');
+  if (reservedIds.includes(id)) problems.push(`/id "${id}" is reserved`);
+  if (runtime.dataOwner.uid === SSM_USER_UID) {
+    problems.push(`/runtime/dataOwner/uid ${SSM_USER_UID} is the host's ssm-user`);
+  }
+
+  const recordBytes = Buffer.byteLength(worstCaseRecord(manifest));
+  if (recordBytes > MAX_PARAMETER_BYTES) {
+    problems.push(
+      `worst-case server record is ${recordBytes} bytes, but at most ${MAX_PARAMETER_BYTES} are allowed`,
+    );
+  }
+  return problems;
+}
+
+/** The longest server record (ADR-0004, "Server records and secrets") that a package's settings allow. */
+function worstCaseRecord({ acknowledgements = [], settings }: PackageManifest): string {
+  const timestamp = '2026-10-13T18:00:00Z';
+  return JSON.stringify({
+    v: 1,
+    createdAt: timestamp,
+    createdBy: escapedText(128), // Cognito's username limit
+    acknowledged: Object.fromEntries(acknowledgements.map(({ id }) => [id, timestamp])),
+    values: Object.fromEntries(settings.filter(({ secret }) => !secret).map((s) => [s.key, longestValue(s)])),
+    lifecycle: { idleEmptyMinutes: 60, idleNoJoinMinutes: 60, peerMinPackets: 1000 },
+    secretsSet: settings.filter(({ secret }) => secret).map(({ key }) => key),
+  });
+}
+
+function longestValue({ schema }: Setting): string | boolean {
+  switch (schema.type) {
+    case 'boolean':
+      return false;
+    case 'string': {
+      const choices = schema.oneOf?.map((choice) => [...String(choice.const)].length);
+      return escapedText(choices ? Math.max(...choices) : schema.maxLength!);
+    }
+    default:
+      return 'x'.repeat(22); // 24 bytes with its quotes, like -1.2345678901234567e-308
+  }
+}
+
+/** Stands in for `length` characters that JSON escapes to 6 bytes each, such as \u003c. */
+function escapedText(length: number): string {
+  return 'x'.repeat(6 * length);
+}
+
+function loadManifest(
+  dir: string,
+  file: string,
+  reservedIds: string[],
+): { manifest?: PackageManifest; problems: string[] } {
+  let manifest: unknown;
+  try {
+    manifest = JSON.parse(readFileSync(join(dir, file), 'utf8'));
+  } catch (error) {
+    return { problems: [`is not valid JSON: ${(error as Error).message}`] };
+  }
+  // The other checks rely on the shape that the meta-schema guarantees.
+  if (!matchesMetaSchema(manifest)) return { problems: schemaProblems(matchesMetaSchema.errors ?? []) };
+  return {
+    manifest,
+    problems: [...crossFieldProblems(manifest), ...limitProblems(manifest, file, reservedIds)],
+  };
+}
+
 /** Reads every manifest in `dir`. Throws one error that lists every problem it finds. */
 export function loadCatalog(dir: string, reservedIds: string[]): PackageManifest[] {
   const problems: string[] = [];
@@ -128,14 +206,16 @@ export function loadCatalog(dir: string, reservedIds: string[]): PackageManifest
 
   const files = readdirSync(dir).filter((file) => file.endsWith('.json') && file !== META_SCHEMA_FILE);
   for (const file of files.sort()) {
-    const manifest: unknown = JSON.parse(readFileSync(join(dir, file), 'utf8'));
-    if (!matchesMetaSchema(manifest)) {
-      problems.push(...schemaProblems(matchesMetaSchema.errors ?? []).map((problem) => `${file}: ${problem}`));
-      continue;
-    }
-    problems.push(...crossFieldProblems(manifest).map((problem) => `${file}: ${problem}`));
-    if (reservedIds.includes(manifest.id)) problems.push(`${file}: /id "${manifest.id}" is reserved`);
-    packages.push(manifest);
+    const { manifest, problems: found } = loadManifest(dir, file, reservedIds);
+    problems.push(...found.map((problem) => `${file}: ${problem}`));
+    if (manifest) packages.push(manifest);
+  }
+
+  const diskGiB = packages.reduce((sum, { diskEstimateGiB }) => sum + diskEstimateGiB, 0);
+  if (diskGiB > MAX_DISK_GIB) {
+    problems.push(
+      `disk estimates add up to ${diskGiB} GiB, but at most ${MAX_DISK_GIB} GiB (80% of the data volume) is allowed`,
+    );
   }
 
   if (problems.length > 0) throw new Error(`Invalid game catalog:\n${problems.join('\n')}`);
