@@ -40,7 +40,9 @@ Never commit the account ID, because this repo is public. `npm test` fails when 
 
 Each game is a manifest, `catalog/<id>.json`, in the repo's [catalog](../catalog). Synth checks every manifest against [package.schema.json](../catalog/package.schema.json) and the other synth rules in [ADR-0004](../docs/adr/0004-game-packages-and-per-server-configuration.md#validation), except the parameter ARN check, which arrives with the parameters in [#43](https://github.com/Bradfordly/bradfordly-games/issues/43). Any bad manifest fails `npx cdk synth`, with an error that lists each file and problem.
 
-To add a game, follow ["How to add a game package"](../docs/adr/0004-game-packages-and-per-server-configuration.md#how-to-add-a-game-package).
+The Go tests in [backend/](../backend) also check every manifest, with the validator and regex engine that production uses. They fail if a package has no sample log lines. Run them from `backend/` with `go test -count=1 ./...`. Without `-count=1`, Go can reuse a cached pass after a manifest changes.
+
+To add a game, follow ["How to add a game package"](../docs/adr/0004-game-packages-and-per-server-configuration.md#how-to-add-a-game-package). Add the game's log lines to `samples` in [manifests_test.go](../backend/internal/catalog/manifests_test.go): at least one line that each signal pattern must match, and at least one chat line that none may match.
 
 Some limits come from outside the manifests:
 
