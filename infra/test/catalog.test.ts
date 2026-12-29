@@ -159,3 +159,94 @@ test('a secret setting with an env target loads', () => {
 
   expect(() => loadHytaleWith((m) => m.settings.push(secret))).not.toThrow();
 });
+
+test.each<[string, Edit, string]>([
+  ['a default above the maximum', (m) => (setting(m, 'maxPlayers').schema.default = 11), 'setting maxPlayers: default must be <= 10'],
+  ['a default outside oneOf', (m) => (setting(m, 'gameMode').schema.default = 'Survival'), 'setting gameMode: default must'],
+  [
+    'duplicate oneOf consts',
+    (m) => (setting(m, 'gameMode').schema.oneOf[1].const = 'Adventure'),
+    'setting gameMode: oneOf has "Adventure" more than once',
+  ],
+  [
+    'a const of another type',
+    (m) => (setting(m, 'gameMode').schema.oneOf[1].const = 1),
+    'setting gameMode: const 1 must be string',
+  ],
+  [
+    'a pattern that does not compile',
+    (m) => (setting(m, 'motd').schema.pattern = '('),
+    'setting motd: schema does not compile',
+  ],
+  ['two settings with one key', (m) => (m.settings[1].key = 'serverName'), 'setting key serverName is used more than once'],
+  [
+    'two settings with one env target',
+    (m) => (setting(m, 'ignoreBrokenMods').target.env = 'ALLOW_OP'),
+    'env name ALLOW_OP is used more than once',
+  ],
+  [
+    'an env target that runtime.env sets',
+    (m) => (setting(m, 'allowOp').target.env = 'AUTO_UPDATE'),
+    'env name AUTO_UPDATE is used more than once',
+  ],
+  [
+    'the same pointer twice in one file',
+    (m) => (m.settings[0].target.pointer = '/MOTD'),
+    'file server: pointer /MOTD is used more than once',
+  ],
+  [
+    'a pointer inside another',
+    (m) => (m.settings[0].target.pointer = '/Defaults'),
+    'file server: pointer /Defaults contains /Defaults/GameMode',
+  ],
+  [
+    'a target in an undeclared file',
+    (m) => (m.settings[0].target.file = 'other'),
+    'setting serverName: file other is not in /files',
+  ],
+  [
+    'two files with one id',
+    (m) => m.files.push({ id: 'server', path: 'other.json', format: 'json' }),
+    'file id server is used more than once',
+  ],
+  [
+    'two files with one path',
+    (m) => m.files.push({ id: 'other', path: 'Server/config.json', format: 'json' }),
+    'file path Server/config.json is used more than once',
+  ],
+  [
+    'a query port that is not declared',
+    (m) => (m.runtime.query = { port: 5521, protocol: 'udp' }),
+    '/runtime/query must be one of the public ports',
+  ],
+  [
+    'a query port with another protocol',
+    (m) => (m.runtime.query = { port: 5520, protocol: 'tcp' }),
+    '/runtime/query must be one of the public ports',
+  ],
+  [
+    'an admin query port',
+    (m) => {
+      m.runtime.ports.push({ port: 5521, protocol: 'udp', exposure: 'admin' });
+      m.runtime.query = { port: 5521, protocol: 'udp' };
+    },
+    '/runtime/query must be one of the public ports',
+  ],
+])('the cross-field checks reject %s', (_name, edit, problem) => {
+  expect(() => loadHytaleWith(edit)).toThrow(`hytale.json: ${problem}`);
+});
+
+test.each<[string, Edit]>([
+  // Prefixes compare whole pointer tokens, so /Default doesn't contain /Defaults/GameMode.
+  ['/Default beside /Defaults/GameMode', (m) => (m.settings[0].target.pointer = '/Default')],
+  [
+    'the same pointer in two files',
+    (m) => {
+      m.files.push({ id: 'other', path: 'other.json', format: 'json' });
+      m.settings[0].target = { file: 'other', pointer: '/MOTD' };
+    },
+  ],
+  ['a public query port', (m) => (m.runtime.query = { port: 5520, protocol: 'udp' })],
+])('the cross-field checks allow %s', (_name, edit) => {
+  expect(() => loadHytaleWith(edit)).not.toThrow();
+});
