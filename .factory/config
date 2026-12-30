@@ -2,6 +2,6 @@ base=main
 auto_merge=medium
 ci=required
 merge_method=merge
-concurrency=1
+concurrency=2
 max_rounds=3
 protected=.factory/* .claude/* .github/* CLAUDE.md infra/.trivyignore.yaml infra/osv-scanner.toml
