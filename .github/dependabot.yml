@@ -8,7 +8,7 @@ updates:
     groups:
       actions:
         patterns: ["*"]
-    # Only issues are labeled (see CLAUDE.md); [] also disables Dependabot's default labels.
+    # Only issues are labeled (see AGENTS.md); [] also disables Dependabot's default labels.
     labels: []
 
   - package-ecosystem: gomod
