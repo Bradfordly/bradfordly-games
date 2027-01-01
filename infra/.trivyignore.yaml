@@ -3,4 +3,40 @@
 # `paths` are relative to the scan root, so run Trivy from the repo root:
 #   trivy fs --ignorefile infra/.trivyignore.yaml .
 
-vulnerabilities: []
+vulnerabilities:
+  # GHSA-p9q2-3w37-w9wr (CVE-2026-162207, Medium, fixed in minimatch 11.0.25) and
+  # GHSA-69rp-mmxg-f33g (CVE-2026-162208, Medium, fixed in minimatch 11.0.23 and
+  # @isaacs/nonrecursive-glob-match 1.1.11). package.json overrides all non-bundled
+  # copies to patched versions (minimatch 11.0.33, @isaacs/nonrecursive-glob-match
+  # 1.1.15). These entries cover only the copies bundled inside aws-cdk-lib@2.280.1
+  # (bundleDependencies), which npm overrides cannot replace.
+  #
+  # Not reachable from untrusted input: aws-cdk-lib only calls minimatch at CDK synth
+  # time (core/lib/stack.js, core/lib/mixins/selectors.js, core/lib/fs/ignore.js) on
+  # checked-in CDK code and patterns; it never runs in deployed workloads.
+  #
+  # Purls are pinned to the bundled versions so an aws-cdk-lib bump forces re-check.
+  # osv-scanner 2.7.0 skips bundled copies, so osv-scanner.toml has no entries.
+  - id: CVE-2026-162207
+    paths:
+      - "infra/package-lock.json"
+    purls:
+      - "pkg:npm/minimatch@11.0.22"
+    expired_at: 2027-02-01
+    statement: >-
+      minimatch@11.0.22 bundled inside aws-cdk-lib@2.280.1, which npm overrides
+      cannot replace. Synth-time only on checked-in CDK patterns. Remove once
+      aws-cdk-lib bundles minimatch >= 11.0.25.
+
+  - id: CVE-2026-162208
+    paths:
+      - "infra/package-lock.json"
+    purls:
+      - "pkg:npm/minimatch@11.0.22"
+      - "pkg:npm/%40isaacs/nonrecursive-glob-match@1.1.10"
+    expired_at: 2027-02-01
+    statement: >-
+      minimatch@11.0.22 and @isaacs/nonrecursive-glob-match@1.1.10 bundled inside
+      aws-cdk-lib@2.280.1, which npm overrides cannot replace. Synth-time only on
+      checked-in CDK patterns. Remove once aws-cdk-lib bundles minimatch >= 11.0.23
+      and @isaacs/nonrecursive-glob-match >= 1.1.11.
