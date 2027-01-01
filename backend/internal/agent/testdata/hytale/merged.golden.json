@@ -1,0 +1,18 @@
+{
+  "Version": 4,
+  "Seed": 9007199254740993,
+  "Rate": 1.50,
+  "MaxPlayers": 8,
+  "Defaults": {
+    "World": "x",
+    "GameMode": "Adventure"
+  },
+  "Mods": {
+    "b": 1,
+    "a": 2
+  },
+  "ServerName": "Bradfordly Hytale",
+  "MOTD": "",
+  "Password": "",
+  "MaxViewRadius": 12
+}

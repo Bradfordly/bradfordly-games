@@ -44,6 +44,14 @@ The Go tests in [backend/](../backend) also check every manifest, with the valid
 
 To add a game, follow ["How to add a game package"](../docs/adr/0004-game-packages-and-per-server-configuration.md#how-to-add-a-game-package). Add the game's log lines to `samples` in [manifests_test.go](../backend/internal/catalog/manifests_test.go): at least one line that each signal pattern must match, and at least one chat line that none may match.
 
+A package with `files` also needs a golden write test, which runs `game-agent prepare` through to the written file. Add one beside `TestHytaleConfigGolden` in [golden_linux_test.go](../backend/internal/agent/golden_linux_test.go), with golden files written by hand in `backend/internal/agent/testdata/<id>/`. Cover an existing file and a missing one.
+
+The file writer needs Linux, so its tests, including the golden ones, run only there. On macOS, `go test` skips them without saying so. CI runs them, or use a container from the repo's root:
+
+```sh
+docker run --rm --user 1000:1000 -e HOME=/tmp -v "$PWD:/repo:ro" -w /repo/backend golang:1.27.5 go test -count=1 ./...
+```
+
 Some limits come from outside the manifests:
 
 | Limit | Where it's set | Value |

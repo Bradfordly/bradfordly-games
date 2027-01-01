@@ -1,0 +1,10 @@
+{
+  "ServerName": "Bradfordly Hytale",
+  "MOTD": "",
+  "MaxPlayers": 8,
+  "Password": "",
+  "Defaults": {
+    "GameMode": "Adventure"
+  },
+  "MaxViewRadius": 12
+}
