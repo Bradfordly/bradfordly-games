@@ -1,7 +1,21 @@
 base=main
-auto_merge=medium
-ci=required
-merge_method=merge
 concurrency=1
 max_rounds=3
-protected=.factory/* .claude/* .github/* CLAUDE.md infra/.trivyignore.yaml infra/osv-scanner.toml
+auto_merge=off
+ci=required
+merge_method=merge
+ui_lens=off
+learnings=on
+protected=.factory/* .agents/* .gemini/* .github/* AGENTS.md infra/.trivyignore.yaml infra/osv-scanner.toml
+# Google model tiers for Antigravity run_workflow (inherit | flash_lite | flash | pro)
+intake_model=flash
+spec_model=pro
+design_model=pro
+build_model=pro
+review_model=pro
+approver_model=pro
+retro_model=flash
+# Per-job workflow budgets
+budget_tokens=400000
+budget_agents=12
+budget_seconds=1800

@@ -12,29 +12,23 @@ On-demand game server hosting on AWS, infrastructure defined with AWS CDK.
 - Only issues go on the project and only issues get labels and milestones. Never add PRs to the project or give them labels or milestones; the issue carries the status.
 - One issue per branch/PR. Reference the issue in the PR body (`Closes #N`). When the PR opens, move the issue to `Review`.
 
-## Agents
+## Software factory
 
-Subagents live in `.claude/agents/`. The main session owns planning and integration; it delegates bounded jobs:
+Issues labeled `factory` are turned into reviewed pull requests by the Antigravity software factory plugin (`.factory/config`, `.factory/checks.sh`, `.factory/learnings.md`):
 
-| Agent | Use for | Writes code? |
-|---|---|---|
-| `architect` | Design/architecture questions, stack choices, ADRs in `docs/adr/` | ADRs only |
-| `docs-writer` | READMEs, ADR polish, runbooks, API/ops docs | Docs only |
-| `code-reviewer` | Style, readability, correctness, resiliency review of a diff | No |
-| `security-reviewer` | Run scanners, triage CVEs/CWEs, review for insecure patterns | No |
-
-Before opening a PR, run `code-reviewer` and `security-reviewer` on the diff. CI runs the same agents on PRs.
-
-Implementation agents (infra/CDK, backend, game-server) are intentionally not defined yet. Add them once v0.0 ADRs settle the boundaries.
+- **Intake & Design:** `factory-intake` triages issues (risk, `ui`/`security` surfaces, scope); `factory-designer` proposes ADRs under `docs/adr/` when architectural forks arise.
+- **Spec & Build:** `factory-spec` defines numbered, checkable acceptance criteria; `factory-builder` implements test-first in a dedicated `git worktree` on `factory/<n>-<slug>` and runs `.factory/checks.sh`.
+- **Review & Approval:** `factory-code-reviewer` and `factory-security-reviewer` review every gated PR in parallel; `factory-approver` verifies spec fit and merge triggers before `factory merge`.
+- **Learning:** `factory-retro` harvests reusable review feedback into `.factory/learnings.md`. Read `.factory/learnings.md` alongside this file.
 
 ## Engineering principles
 
 - KISS and YAGNI first: build for the current milestone, not hypothetical ones. DRY only once duplication is real (rule of three).
 - 12-factor: config via environment, stateless processes, backing services as attached resources, dev/prod parity.
-- Security findings come from scanners (osv-scanner, Trivy, cdk-nag/Checkov once CDK exists), not from model memory.
+- Security findings come from scanners (`osv-scanner`, Trivy, `cdk-nag`), not from model memory.
 - Pin third-party GitHub Actions to full commit SHAs.
 
 ## Git
 
-- Branch names: `<type>/<short-desc>` where type is `feat`, `fix`, `docs`, or `chore`.
-- Do not add `Co-Authored-By` trailers or otherwise attribute Claude in commits or PRs.
+- Branch names: `<type>/<short-desc>` where type is `feat`, `fix`, `docs`, or `chore` (factory jobs use `factory/<n>-<slug>`).
+- Do not add `Co-Authored-By` trailers or otherwise attribute AI assistants in commits or PRs.
