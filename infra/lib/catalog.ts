@@ -21,6 +21,7 @@ export interface PackageManifest {
     dataOwner: { uid: number };
     ports: { port: number; protocol: string; exposure: string }[];
     query?: { port: number; protocol: string };
+    egressPorts?: { port: number; protocol: string }[];
     env: Record<string, string>;
   };
   files: { id: string; path: string }[];
@@ -160,6 +161,11 @@ function limitProblems(manifest: PackageManifest, file: string, reservedIds: str
     }
   }
   return problems;
+}
+
+/** SSM parameter path for a package projection (ADR-0004). */
+export function packageParameterName(id: string): string {
+  return `/bradfordly-games/packages/${id}`;
 }
 
 /** The manifest as compact JSON for SSM, without the fields that only the UI uses (ADR-0004). */

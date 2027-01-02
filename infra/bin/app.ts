@@ -8,11 +8,11 @@ export const app = new cdk.App();
 // Any finding fails synth. Exceptions: see "Security exceptions" in README.md.
 cdk.Validations.of(app).addPlugins(new AwsSolutionsChecks(app));
 
-// Account and region come from the environment (12-factor), never hardcoded.
-// The CDK CLI sets CDK_DEFAULT_* from the active AWS profile/credentials.
+// Region is fixed to us-east-1 (ADR-0002). Account comes from the environment
+// when deploying; synth still works without it.
 new GamesStack(app, 'BradfordlyGames', {
   env: {
     account: process.env.CDK_DEFAULT_ACCOUNT,
-    region: process.env.CDK_DEFAULT_REGION,
+    region: 'us-east-1',
   },
 });

@@ -2,7 +2,7 @@
 
 AWS CDK app (TypeScript) for bradfordly-games. See [ADR-0001](../docs/adr/0001-cdk-language-and-backend-runtime.md) for why it uses TypeScript.
 
-The stack has no resources yet, but synth already validates the [game packages](#game-packages).
+The stack currently defines the no-instance server-plane resources (single-AZ public-only VPC, catalog-driven security group, retained `games.bradfordly.com` hosted zone with CAA records and NS output, and per-package standard SSM parameters), and synth validates the [game packages](#game-packages).
 
 ## Prerequisites
 
@@ -25,20 +25,19 @@ Run from `infra/`:
 
 ## Configuration
 
-The target account and region come from the environment, not from code:
+The region is fixed to `us-east-1` ([ADR-0002](../docs/adr/0002-game-server-hosting-model.md)). The target account comes from the environment, not from code:
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `CDK_DEFAULT_ACCOUNT` | No | Set by the CDK CLI from your AWS credentials | Target AWS account ID |
-| `CDK_DEFAULT_REGION` | No | Set by the CDK CLI from your AWS profile | Target AWS region |
+| `CDK_DEFAULT_ACCOUNT` | No (for synth) | Set by the CDK CLI from your AWS credentials | Target AWS account ID |
 
-If neither is set, the stack synthesizes as environment-agnostic.
+`CDK_DEFAULT_REGION` is unused. When `CDK_DEFAULT_ACCOUNT` is unset, the stack synthesizes for `us-east-1` with an unresolved account token and no context lookups.
 
 Never commit the account ID, because this repo is public. `npm test` fails when a tracked file has one where AWS or CDK usually writes it, such as an ARN, an `account` value or an `aws://` environment. Write `<account>` in docs and examples.
 
 ## Game packages
 
-Each game is a manifest, `catalog/<id>.json`, in the repo's [catalog](../catalog). Synth checks every manifest against [package.schema.json](../catalog/package.schema.json) and the other synth rules in [ADR-0004](../docs/adr/0004-game-packages-and-per-server-configuration.md#validation), except the parameter ARN check, which arrives with the parameters in [#43](https://github.com/Bradfordly/bradfordly-games/issues/43). Any bad manifest fails `npx cdk synth`, with an error that lists each file and problem.
+Each game is a manifest, `catalog/<id>.json`, in the repo's [catalog](../catalog). Synth checks every manifest against [package.schema.json](../catalog/package.schema.json) and the other synth rules in [ADR-0004](../docs/adr/0004-game-packages-and-per-server-configuration.md#validation), including the package parameter ARN check. Any bad manifest fails `npx cdk synth`, with an error that lists each file and problem.
 
 The Go tests in [backend/](../backend) also check every manifest, with the validator and regex engine that production uses. They fail if a package has no sample log lines. Run them from `backend/` with `go test -count=1 ./...`. Without `-count=1`, Go can reuse a cached pass after a manifest changes.
 

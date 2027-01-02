@@ -6,8 +6,8 @@ import { Bucket, CfnBucket } from 'aws-cdk-lib/aws-s3';
 import { Construct, IConstruct } from 'constructs';
 import { context } from '../cdk.json';
 
-// `GamesStack` requires this key. The CDK CLI passes context to the app this way.
-process.env.CDK_CONTEXT_JSON = JSON.stringify({ reservedPackageIds: context.reservedPackageIds });
+// The CDK CLI passes the full context from cdk.json to the app this way.
+process.env.CDK_CONTEXT_JSON = JSON.stringify(context);
 
 // `bin/app.ts` builds its app on import, so each test loads it afresh.
 function loadApp(): cdk.App {
@@ -18,7 +18,7 @@ function loadApp(): cdk.App {
   return app!;
 }
 
-// Tests add their resources to a `Probe` stack, because the real stack is empty.
+// Tests add their resources to a `Probe` stack so they stay isolated from the real stack.
 function loadProbe(): { app: cdk.App; stack: cdk.Stack } {
   const app = loadApp();
   return { app, stack: new cdk.Stack(app, 'Probe') };
@@ -135,6 +135,35 @@ test('every acknowledgement in the app follows the rules', () => {
   expect(acknowledgementProblems(app)).toEqual([]);
 });
 
+test('acknowledges AwsSolutions-VPC7 on CfnVPC and AwsSolutions-EC23 on CfnSecurityGroup', () => {
+  const app = loadApp();
+  app.synth();
+
+  const entries = app.node.findAll().flatMap((construct) =>
+    construct.node.metadata
+      .filter(({ type }) => type === cdk.Validations.ACKNOWLEDGED_RULES_METADATA_KEY)
+      .flatMap(({ data }) =>
+        Object.entries<string | undefined>(data).map(([storedId, reason]) => ({
+          construct,
+          id: storedId.replace(/^annotation::/i, ''),
+          reason,
+        })),
+      ),
+  );
+
+  const vpc7 = entries.find(({ id }) => id === 'AwsSolutions-VPC7');
+  expect(vpc7).toBeDefined();
+  expect(vpc7!.construct.node.path).toBe('BradfordlyGames/Vpc/Resource');
+  expect(cdk.CfnResource.isCfnResource(vpc7!.construct)).toBe(true);
+  expect((vpc7!.reason ?? '').trim().length).toBeGreaterThanOrEqual(10);
+
+  const ec23 = entries.find(({ id }) => id === 'AwsSolutions-EC23');
+  expect(ec23).toBeDefined();
+  expect(cdk.CfnResource.isCfnResource(ec23!.construct)).toBe(true);
+  expect((ec23!.construct as cdk.CfnResource).cfnResourceType).toBe('AWS::EC2::SecurityGroup');
+  expect((ec23!.reason ?? '').trim().length).toBeGreaterThanOrEqual(10);
+});
+
 function acknowledge(on: IConstruct, id = 'AwsSolutions-S1', reason = 'Test bucket holds no data') {
   cdk.Validations.of(on).acknowledge({ id, reason });
 }
@@ -150,7 +179,10 @@ function problemsAfter(setUp: (stack: cdk.Stack) => void): string[] {
 test.each<[string, (stack: cdk.Stack) => void, string]>([
   [
     'on the app',
-    (stack) => acknowledge(stack.node.root),
+    (stack) => {
+      new CfnBucket(stack, 'Resource');
+      acknowledge(stack.node.root);
+    },
     '(app): AwsSolutions-S1 must be on a specific resource',
   ],
   [
@@ -233,7 +265,13 @@ test.each<[string, (stack: cdk.Stack) => void]>([
       ),
   ],
   // aws-cdk-lib records this one itself.
-  ["another plugin's rule on a stack", (stack) => acknowledge(stack, 'CloudFormation-Validate::W3010')],
+  [
+    "another plugin's rule on a stack",
+    (stack) => {
+      new CfnBucket(stack, 'Resource');
+      acknowledge(stack, 'CloudFormation-Validate::W3010');
+    },
+  ],
 ])('allows %s', (_name, setUp) => {
   expect(problemsAfter(setUp)).toEqual([]);
 });
