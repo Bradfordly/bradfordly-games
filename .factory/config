@@ -1,11 +1,11 @@
 base=main
 concurrency=1
 max_rounds=3
-auto_merge=off
+auto_merge=medium
 ci=required
 merge_method=merge
 ui_lens=off
-learnings=on
+retro_pr=on
 protected=.factory/* .agents/* .gemini/* .github/* AGENTS.md infra/.trivyignore.yaml infra/osv-scanner.toml
 # Google model tiers for Antigravity run_workflow (inherit | flash_lite | flash | pro)
 intake_model=flash
@@ -13,9 +13,10 @@ spec_model=pro
 design_model=pro
 build_model=pro
 review_model=pro
+triage_model=flash
 approver_model=pro
 retro_model=flash
-# Per-job workflow budgets
-budget_tokens=400000
-budget_agents=12
+# Per-job workflow budgets (total_tokens includes cache_read_tokens)
+budget_tokens=20000000
+budget_agents=25
 budget_seconds=1800
